@@ -1,0 +1,88 @@
+# KoreMCP v2 — Modular Satellite Ecosystem (Docker Compose Profiles)
+# Enable only the pillars you want:
+#   docker compose --profile wealth --profile mind up -d
+#   docker compose --profile wealth --profile mind --profile life --profile vault up -d
+
+name: koremcp-satellites
+
+services:
+  # ==================== PROFILE: wealth ====================
+  actual-budget:
+    image: docker.io/actualbudget/actual-server:latest
+    profiles: ["wealth"]
+    ports: ["5006:5006"]
+    volumes: ["actual_data:/data"]
+    restart: unless-stopped
+
+  ghostfolio:
+    image: docker.io/ghostfolio/ghostfolio:latest
+    profiles: ["wealth"]
+    ports: ["3333:3333"]
+    env_file: [".env.satellites"]
+    restart: unless-stopped
+
+  # ==================== PROFILE: mind ====================
+  karakeep:
+    image: ghcr.io/karakeep-app/karakeep:release
+    profiles: ["mind"]
+    ports: ["3000:3000"]
+    env_file: [".env.satellites"]
+    volumes: ["karakeep_data:/data"]
+    restart: unless-stopped
+
+  # ==================== PROFILE: vault ====================
+  paperless-ngx:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    profiles: ["vault"]
+    ports: ["8010:8000"]
+    env_file: [".env.satellites"]
+    volumes: ["paperless_data:/usr/src/paperless/data", "paperless_media:/usr/src/paperless/media"]
+    restart: unless-stopped
+
+  homebox:
+    image: ghcr.io/sysadminsmedia/homebox:latest
+    profiles: ["vault"]
+    ports: ["7745:7745"]
+    volumes: ["homebox_data:/data"]
+    restart: unless-stopped
+
+  # ==================== PROFILE: life ====================
+  monica:
+    image: docker.io/monica:latest
+    profiles: ["life"]
+    ports: ["8081:80"]
+    env_file: [".env.satellites"]
+    volumes: ["monica_data:/var/www/html/storage"]
+    restart: unless-stopped
+
+  ryot:
+    image: ghcr.io/ignisda/ryot:latest
+    profiles: ["life"]
+    ports: ["8000:8000"]
+    env_file: [".env.satellites"]
+    restart: unless-stopped
+
+  mealie:
+    image: ghcr.io/mealie-recipes/mealie:latest
+    profiles: ["life"]
+    ports: ["9925:9000"]
+    volumes: ["mealie_data:/app/data"]
+    restart: unless-stopped
+
+  # ==================== PROFILE: local ====================
+  ollama:
+    image: docker.io/ollama/ollama:latest
+    profiles: ["local"]
+    ports: ["11434:11434"]
+    volumes: ["ollama_data:/root/.ollama"]
+    restart: unless-stopped
+
+volumes:
+  actual_data:
+  karakeep_data:
+  paperless_data:
+  paperless_media:
+  homebox_data:
+  monica_data:
+  mealie_data:
+  ollama_data:

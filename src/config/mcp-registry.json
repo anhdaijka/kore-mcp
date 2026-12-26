@@ -1,0 +1,148 @@
+{
+  "version": "2.0",
+  "connectors": [
+    {
+      "namespace": "actual",
+      "tier": 1,
+      "profile": "wealth",
+      "transport": "rest_wrapper",
+      "defaultReadOnly": false,
+      "originalAppUrl": "http://localhost:5006"
+    },
+    {
+      "namespace": "ghostfolio",
+      "tier": 1,
+      "profile": "wealth",
+      "transport": "remote_http",
+      "endpointUrl": "http://localhost:3333/mcp",
+      "defaultReadOnly": true,
+      "originalAppUrl": "http://localhost:3333"
+    },
+    {
+      "namespace": "karakeep",
+      "tier": 1,
+      "profile": "mind",
+      "transport": "rest_wrapper",
+      "endpointUrl": "http://localhost:3000/api/v1",
+      "defaultReadOnly": false,
+      "originalAppUrl": "http://localhost:3000"
+    },
+    {
+      "namespace": "github",
+      "tier": 1,
+      "profile": "dev",
+      "transport": "remote_http",
+      "endpointUrl": "https://api.githubcopilot.com/mcp/",
+      "defaultReadOnly": true,
+      "originalAppUrl": "https://github.com"
+    },
+    {
+      "namespace": "vercel",
+      "tier": 1,
+      "profile": "dev",
+      "transport": "remote_http",
+      "endpointUrl": "https://mcp.vercel.com",
+      "defaultReadOnly": true,
+      "originalAppUrl": "https://vercel.com"
+    },
+    {
+      "namespace": "supabase_ext",
+      "tier": 1,
+      "profile": "dev",
+      "transport": "remote_http",
+      "endpointUrl": "https://mcp.supabase.com/mcp?read_only=true",
+      "defaultReadOnly": true,
+      "originalAppUrl": "https://supabase.com/dashboard"
+    },
+    {
+      "namespace": "monica",
+      "tier": 2,
+      "profile": "life",
+      "transport": "remote_http",
+      "endpointUrl": "http://localhost:8081/mcp",
+      "defaultReadOnly": false,
+      "originalAppUrl": "http://localhost:8081"
+    },
+    {
+      "namespace": "ryot",
+      "tier": 2,
+      "profile": "life",
+      "transport": "rest_wrapper",
+      "endpointUrl": "http://localhost:8000/backend/graphql",
+      "defaultReadOnly": false,
+      "originalAppUrl": "http://localhost:8000"
+    },
+    {
+      "namespace": "paperless",
+      "tier": 2,
+      "profile": "vault",
+      "transport": "rest_wrapper",
+      "endpointUrl": "http://localhost:8010/api",
+      "defaultReadOnly": true,
+      "originalAppUrl": "http://localhost:8010"
+    },
+    {
+      "namespace": "homebox",
+      "tier": 2,
+      "profile": "vault",
+      "transport": "rest_wrapper",
+      "endpointUrl": "http://localhost:7745/api/v1",
+      "defaultReadOnly": false,
+      "originalAppUrl": "http://localhost:7745"
+    },
+    {
+      "namespace": "google_cal",
+      "tier": 2,
+      "profile": "life",
+      "transport": "rest_wrapper",
+      "authType": "vault_oauth2",
+      "defaultReadOnly": false,
+      "originalAppUrl": "https://calendar.google.com"
+    },
+    {
+      "namespace": "gmail",
+      "tier": 2,
+      "profile": "life",
+      "transport": "rest_wrapper",
+      "authType": "vault_oauth2",
+      "defaultReadOnly": true,
+      "originalAppUrl": "https://mail.google.com"
+    },
+    {
+      "namespace": "spotify",
+      "tier": 2,
+      "profile": "life",
+      "transport": "rest_wrapper",
+      "authType": "vault_oauth2",
+      "defaultReadOnly": false,
+      "originalAppUrl": "https://open.spotify.com"
+    },
+    {
+      "namespace": "mealie",
+      "tier": 3,
+      "profile": "life",
+      "transport": "rest_wrapper",
+      "endpointUrl": "http://localhost:9925/api",
+      "defaultReadOnly": false,
+      "originalAppUrl": "http://localhost:9925"
+    },
+    {
+      "namespace": "plane",
+      "tier": 3,
+      "profile": "dev",
+      "transport": "rest_wrapper",
+      "endpointUrl": "http://localhost:8090/api/v1",
+      "defaultReadOnly": false,
+      "originalAppUrl": "http://localhost:8090"
+    },
+    {
+      "namespace": "local_bridge",
+      "tier": 3,
+      "profile": "local",
+      "transport": "bridge_http",
+      "endpointUrl": "http://localhost:4100/mcp",
+      "defaultReadOnly": true,
+      "enabled": false
+    }
+  ]
+}

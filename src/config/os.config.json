@@ -1,0 +1,175 @@
+{
+  "version": "2.0",
+  "project": "KoreMCP",
+  "shell": {
+    "designStandard": "apple_hig",
+    "theme": "dark_sapphire",
+    "petStyle": "pixel_retro_mascot",
+    "petMode": "docked",
+    "reducedMotion": false,
+    "pinnedDockApps": [
+      "system-finder",
+      "sat-actual-budget",
+      "sat-ghostfolio",
+      "sat-knowledge-git",
+      "native-learning-srs",
+      "sat-dev-hub",
+      "system-approvals",
+      "system-settings"
+    ]
+  },
+  "workspaceDefaults": {
+    "currency": "VND",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "approvalPolicy": "strict_write",
+    "maxToolsPerSession": 25
+  },
+  "apps": {
+    "native-learning-srs": {
+      "enabled": true,
+      "tier": 1,
+      "settings": {
+        "fsrsTargetRetention": 0.9
+      }
+    },
+    "native-reflection-habits": {
+      "enabled": true,
+      "tier": 1
+    },
+    "native-quick-finance": {
+      "enabled": true,
+      "tier": 1
+    },
+    "native-career-okr": {
+      "enabled": false,
+      "tier": 2
+    },
+    "native-creative-studio": {
+      "enabled": false,
+      "tier": 2
+    },
+    "sat-actual-budget": {
+      "enabled": true,
+      "tier": 1,
+      "connector": "actual"
+    },
+    "sat-ghostfolio": {
+      "enabled": true,
+      "tier": 1,
+      "connector": "ghostfolio"
+    },
+    "sat-knowledge-git": {
+      "enabled": true,
+      "tier": 1,
+      "connector": "kb_git"
+    },
+    "sat-karakeep": {
+      "enabled": true,
+      "tier": 1,
+      "connector": "karakeep"
+    },
+    "sat-dev-hub": {
+      "enabled": true,
+      "tier": 1,
+      "connectors": [
+        "github",
+        "vercel",
+        "supabase_ext"
+      ]
+    },
+    "sat-monica-crm": {
+      "enabled": false,
+      "tier": 2,
+      "connector": "monica"
+    },
+    "sat-ryot-fitness-media": {
+      "enabled": false,
+      "tier": 2,
+      "connector": "ryot"
+    },
+    "sat-paperless-vault": {
+      "enabled": false,
+      "tier": 2,
+      "connector": "paperless"
+    },
+    "sat-homebox-inventory": {
+      "enabled": false,
+      "tier": 2,
+      "connector": "homebox"
+    },
+    "sat-time-comms-focus": {
+      "enabled": false,
+      "tier": 2,
+      "connectors": [
+        "google_cal",
+        "gmail",
+        "spotify"
+      ]
+    },
+    "sat-mealie-recipes": {
+      "enabled": false,
+      "tier": 3,
+      "connector": "mealie"
+    },
+    "sat-plane-projects": {
+      "enabled": false,
+      "tier": 3,
+      "connector": "plane"
+    }
+  },
+  "toolProfiles": {
+    "daily_review": [
+      "core__*",
+      "actual__get_budget",
+      "learn__get_due_reviews",
+      "habit__get_today",
+      "google_cal__list_events"
+    ],
+    "wealth": [
+      "core__*",
+      "actual__*",
+      "ghostfolio__*",
+      "fin_lite__*",
+      "paperless__search_docs"
+    ],
+    "mind": [
+      "core__*",
+      "kb__*",
+      "karakeep__*",
+      "learn__*",
+      "reflect__*"
+    ],
+    "dev": [
+      "core__*",
+      "dev__*",
+      "github__*",
+      "vercel__*",
+      "supabase_ext__*",
+      "plane__*",
+      "kb__hybrid_search"
+    ],
+    "life": [
+      "core__*",
+      "monica__*",
+      "ryot__*",
+      "mealie__*",
+      "habit__*",
+      "google_cal__*",
+      "gmail__*",
+      "spotify__*"
+    ],
+    "vault": [
+      "core__*",
+      "paperless__*",
+      "homebox__*",
+      "monica__search_contacts"
+    ],
+    "creative": [
+      "core__*",
+      "creative__*",
+      "ryot__get_media",
+      "kb__hybrid_search",
+      "spotify__*"
+    ]
+  }
+}
