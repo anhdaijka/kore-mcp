@@ -1,53 +1,93 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { Check, RefreshCw, Search, Cpu, HardDrive } from "lucide-react";
-import { useModelHubStore, type NormalizedModel } from "../../lib/ai/discovery";
+import {
+  AlertTriangle,
+  Check,
+  Cpu,
+  HardDrive,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings2,
+} from "lucide-react";
+import {
+  makeModelKey,
+  mapReasoningEffortToProviderParams,
+  useModelHubStore,
+  type NormalizedModel,
+} from "../../lib/ai/discovery";
+import { useWindowManagerStore } from "../../kernel/useWindowManagerStore";
 import type { ReasoningEffort } from "../../kernel/types";
 
 interface ModelPickerPopoverProps {
   onClose: () => void;
+  align?: "left" | "right";
 }
 
-const EFFORTS: Array<{ id: ReasoningEffort; label: string }> = [
+const EFFORTS: readonly { id: ReasoningEffort; label: string }[] = [
   { id: "low", label: "Low" },
   { id: "medium", label: "Medium" },
   { id: "high", label: "High" },
   { id: "max", label: "Max" },
-];
+] as const;
 
-export function ModelPickerPopover({ onClose }: ModelPickerPopoverProps) {
+export function ModelPickerPopover({
+  onClose,
+  align = "left",
+}: ModelPickerPopoverProps) {
   const [query, setQuery] = useState("");
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualProviderId, setManualProviderId] = useState("prov-anthropic");
+  const [manualModelId, setManualModelId] = useState("");
+
   const {
+    providers,
     models,
-    recentModelIds,
-    selectedModelId,
+    recentModelKeys,
+    selectedModelKey,
     reasoningEffort,
     notices,
     isRefreshing,
+    lastRefreshedAt,
     selectModel,
     setReasoningEffort,
+    addManualModel,
     refreshAllModels,
   } = useModelHubStore();
+
+  const openApp = useWindowManagerStore((s) => s.openApp);
+
+  // Trigger live /models discovery automatically on first open if catalog is empty
+  useEffect(() => {
+    if (models.length === 0 && !isRefreshing && lastRefreshedAt === null) {
+      void refreshAllModels(false);
+    }
+  }, [models.length, isRefreshing, lastRefreshedAt, refreshAllModels]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return models;
-    return models.filter(
-      (m) =>
+    return models.filter((m) => {
+      if (q === "free") return m.isFree;
+      if (q === "local") return m.isLocal;
+      if (q === "thinking" || q === "reasoning") return m.supportsReasoning;
+      return (
         m.name.toLowerCase().includes(q) ||
         m.id.toLowerCase().includes(q) ||
         m.provider.toLowerCase().includes(q) ||
-        (q === "free" && m.isFree) ||
-        (q === "local" && m.isLocal),
-    );
+        (q.includes("free") && m.isFree)
+      );
+    });
   }, [models, query]);
 
   const recentModels = useMemo(() => {
     if (query.trim()) return [];
-    return recentModelIds
-      .map((id) => models.find((m) => m.id === id))
+    return recentModelKeys
+      .map((key) =>
+        models.find((m) => makeModelKey(m.providerId, m.id) === key),
+      )
       .filter((m): m is NormalizedModel => Boolean(m));
-  }, [models, recentModelIds, query]);
+  }, [models, recentModelKeys, query]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, NormalizedModel[]>();
@@ -59,19 +99,38 @@ export function ModelPickerPopover({ onClose }: ModelPickerPopoverProps) {
     return Array.from(map.entries());
   }, [filtered]);
 
-  const activeModel = models.find((m) => m.id === selectedModelId);
+  const activeModel =
+    models.find((m) => makeModelKey(m.providerId, m.id) === selectedModelKey) ??
+    models[0];
+
+  const mappedParam = mapReasoningEffortToProviderParams(
+    activeModel?.providerType ?? "openrouter",
+    reasoningEffort,
+  );
+
+  const handleAddManual = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualModelId.trim()) return;
+    const added = addManualModel(manualProviderId, manualModelId.trim());
+    if (added) {
+      setManualModelId("");
+      setManualOpen(false);
+      onClose();
+    }
+  };
 
   const renderRow = (m: NormalizedModel) => {
-    const selected = m.id === selectedModelId;
+    const key = makeModelKey(m.providerId, m.id);
+    const selected = key === selectedModelKey;
     return (
       <button
-        key={`${m.providerId}-${m.id}`}
+        key={key}
         type="button"
         onClick={() => {
-          selectModel(m.id);
+          selectModel(key);
           onClose();
         }}
-        className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10 cursor-pointer"
+        className="kore-hover-surface flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left cursor-pointer"
         style={{ background: selected ? "var(--kore-accent-soft)" : undefined }}
       >
         <div className="min-w-0">
@@ -79,16 +138,22 @@ export function ModelPickerPopover({ onClose }: ModelPickerPopoverProps) {
             <span className="truncate text-[12px] font-medium">{m.name}</span>
             {m.isFree && (
               <span
-                className="shrink-0 rounded px-1 py-0 text-[9px] font-semibold uppercase"
-                style={{ background: "rgba(48, 209, 88, 0.18)", color: "var(--kore-success)" }}
+                className="shrink-0 rounded px-1 py-0 text-[9px] font-semibold"
+                style={{
+                  background: "var(--kore-success-soft)",
+                  color: "var(--kore-success)",
+                }}
               >
                 Free
               </span>
             )}
             {m.isLocal && (
               <span
-                className="shrink-0 inline-flex items-center gap-0.5 rounded px-1 py-0 text-[9px] font-semibold uppercase"
-                style={{ background: "var(--kore-surface-2)", color: "var(--kore-text-secondary)" }}
+                className="shrink-0 inline-flex items-center gap-0.5 rounded px-1 py-0 text-[9px] font-semibold"
+                style={{
+                  background: "var(--kore-surface-2)",
+                  color: "var(--kore-text-secondary)",
+                }}
               >
                 <HardDrive size={8} />
                 Local
@@ -100,24 +165,33 @@ export function ModelPickerPopover({ onClose }: ModelPickerPopoverProps) {
             style={{ color: "var(--kore-text-muted)" }}
           >
             {m.provider} · {m.id}
+            {m.supportsReasoning ? " · Reasoning" : ""}
           </div>
         </div>
-        {selected && <Check size={14} style={{ color: "var(--kore-accent)" }} />}
+        {selected && (
+          <Check
+            size={14}
+            className="shrink-0"
+            style={{ color: "var(--kore-accent)" }}
+          />
+        )}
       </button>
     );
   };
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.95, y: 6 }}
+      initial={{ opacity: 0, scale: 0.96, y: 6 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95, y: 6 }}
-      transition={{ type: "spring", bounce: 0, duration: 0.2 }}
-      className="kore-glass-popover absolute bottom-11 left-0 z-50 w-[340px] max-w-[calc(100vw-32px)] overflow-hidden rounded-xl origin-bottom-left"
+      exit={{ opacity: 0, scale: 0.96, y: 6 }}
+      transition={{ type: "spring", bounce: 0, duration: 0.18 }}
+      className={`kore-glass-popover absolute bottom-11 z-50 w-[360px] max-w-[calc(100vw-28px)] overflow-hidden rounded-xl ${
+        align === "right" ? "right-0 origin-bottom-right" : "left-0 origin-bottom-left"
+      }`}
     >
-      {/* Search + Refresh */}
+      {/* Sticky Search + Refresh + Settings */}
       <div
-        className="flex items-center gap-2 px-3 py-2"
+        className="flex items-center gap-1.5 px-3 py-2"
         style={{ borderBottom: "1px solid var(--kore-border)" }}
       >
         <Search size={14} style={{ color: "var(--kore-text-muted)" }} />
@@ -131,21 +205,109 @@ export function ModelPickerPopover({ onClose }: ModelPickerPopoverProps) {
         />
         <button
           type="button"
+          onClick={() => setManualOpen((v) => !v)}
+          title="Add manual Model ID (for CORS-blocked providers like Anthropic)"
+          aria-label="Add manual model ID"
+          className="kore-hover-surface rounded p-1 cursor-pointer"
+          style={{
+            color: manualOpen ? "var(--kore-accent)" : "var(--kore-text-secondary)",
+          }}
+        >
+          <Plus size={13} />
+        </button>
+        <button
+          type="button"
           onClick={() => void refreshAllModels(true)}
           title="Refresh live /models catalogs"
-          className="rounded p-1 hover:bg-white/10 cursor-pointer"
+          aria-label="Refresh models"
+          className="kore-hover-surface rounded p-1 cursor-pointer"
           style={{ color: "var(--kore-text-secondary)" }}
         >
           <RefreshCw size={12} className={isRefreshing ? "animate-spin" : ""} />
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            openApp("system-settings");
+            onClose();
+          }}
+          title="Configure AI Providers & API Keys"
+          aria-label="Open AI Provider Settings"
+          className="kore-hover-surface rounded p-1 cursor-pointer"
+          style={{ color: "var(--kore-text-secondary)" }}
+        >
+          <Settings2 size={12} />
+        </button>
       </div>
 
-      {/* Model Lists */}
+      {/* Inline Manual Model ID Adder (CORS fallback) */}
+      {manualOpen && (
+        <form
+          onSubmit={handleAddManual}
+          className="space-y-2 px-3 py-2.5"
+          style={{
+            borderBottom: "1px solid var(--kore-border)",
+            background: "var(--kore-surface-1)",
+          }}
+        >
+          <div className="text-[10px] font-medium" style={{ color: "var(--kore-text-secondary)" }}>
+            Manual Model ID (for CORS-restricted endpoints like Anthropic direct)
+          </div>
+          <div className="flex items-center gap-1.5">
+            <select
+              value={manualProviderId}
+              onChange={(e) => setManualProviderId(e.target.value)}
+              className="rounded-lg px-2 py-1 text-[11px] outline-none"
+              style={{
+                background: "var(--kore-surface-2)",
+                border: "1px solid var(--kore-border)",
+                color: "var(--kore-text-primary)",
+              }}
+            >
+              {providers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <input
+              value={manualModelId}
+              onChange={(e) => setManualModelId(e.target.value)}
+              placeholder="e.g. claude-sonnet-4-5"
+              className="kore-mono flex-1 min-w-0 rounded-lg px-2 py-1 text-[11px] outline-none"
+              style={{
+                background: "var(--kore-surface-2)",
+                border: "1px solid var(--kore-border)",
+                color: "var(--kore-text-primary)",
+              }}
+            />
+            <button
+              type="submit"
+              className="rounded-lg px-2.5 py-1 text-[11px] font-medium text-white cursor-pointer shrink-0"
+              style={{ background: "var(--kore-accent)" }}
+            >
+              Add
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Scrollable Model Groups */}
       <div className="kore-scroll max-h-[260px] overflow-y-auto p-1.5 space-y-2">
+        {isRefreshing && models.length === 0 && (
+          <div
+            className="flex items-center justify-center gap-2 py-8 text-[12px]"
+            style={{ color: "var(--kore-text-secondary)" }}
+          >
+            <RefreshCw size={13} className="animate-spin" />
+            <span>Discovering live /models catalogs...</span>
+          </div>
+        )}
+
         {recentModels.length > 0 && (
           <div>
             <div
-              className="px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider"
+              className="px-2 pb-0.5 text-[10px] font-semibold"
               style={{ color: "var(--kore-text-muted)" }}
             >
               Recent
@@ -157,80 +319,123 @@ export function ModelPickerPopover({ onClose }: ModelPickerPopoverProps) {
         {grouped.map(([providerName, items]) => (
           <div key={providerName}>
             <div
-              className="px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider"
+              className="flex items-center justify-between px-2 pb-0.5 text-[10px] font-semibold"
               style={{ color: "var(--kore-text-muted)" }}
             >
-              {providerName}
+              <span>{providerName}</span>
+              <span className="kore-tabular font-normal">{items.length}</span>
             </div>
             {items.map(renderRow)}
           </div>
         ))}
 
-        {filtered.length === 0 && (
-          <div
-            className="py-6 text-center text-[12px]"
-            style={{ color: "var(--kore-text-muted)" }}
-          >
-            No matching models found.
+        {!isRefreshing && filtered.length === 0 && (
+          <div className="space-y-2 px-3 py-6 text-center text-[11px]">
+            <div style={{ color: "var(--kore-text-secondary)" }}>
+              {models.length === 0
+                ? "No live models discovered yet. Refresh or configure an AI provider in Settings."
+                : "No models match your search."}
+            </div>
+            <div className="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => void refreshAllModels(true)}
+                className="rounded-lg px-2.5 py-1 text-[11px] font-medium text-white cursor-pointer"
+                style={{ background: "var(--kore-accent)" }}
+              >
+                Discover Live /models
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  openApp("system-settings");
+                  onClose();
+                }}
+                className="rounded-lg px-2.5 py-1 text-[11px] font-medium cursor-pointer"
+                style={{
+                  background: "var(--kore-surface-2)",
+                  color: "var(--kore-text-primary)",
+                }}
+              >
+                Provider Settings
+              </button>
+            </div>
           </div>
         )}
 
         {notices.length > 0 && (
-          <div
-            className="mx-1 rounded-lg px-2 py-1.5 text-[10px]"
-            style={{
-              background: "rgba(255, 159, 10, 0.12)",
-              color: "var(--kore-warning)",
-            }}
-          >
-            {notices[0]}
+          <div className="space-y-1 px-1 pt-1">
+            {notices.slice(0, 2).map((n) => (
+              <div
+                key={`${n.providerId}-${n.kind}`}
+                className="flex items-start gap-1.5 rounded-lg px-2 py-1.5 text-[10px] leading-snug"
+                style={{
+                  background: "var(--kore-warning-soft)",
+                  color: "var(--kore-warning)",
+                }}
+              >
+                <AlertTriangle size={11} className="mt-0.5 shrink-0" />
+                <span>{n.message}</span>
+              </div>
+            ))}
           </div>
         )}
       </div>
 
-      {/* Reasoning Effort Footer */}
+      {/* Bottom Segmented Reasoning Effort Bar */}
       <div
-        className="flex items-center justify-between gap-2 px-3 py-2"
+        className="space-y-1.5 px-3 py-2"
         style={{
           borderTop: "1px solid var(--kore-border)",
           background: "var(--kore-surface-1)",
         }}
       >
-        <div
-          className="flex items-center gap-1 text-[10px] font-medium"
-          style={{ color: "var(--kore-text-secondary)" }}
-        >
-          <Cpu size={12} />
-          <span>Reasoning{activeModel && !activeModel.supportsReasoning ? " (Auto)" : ""}</span>
+        <div className="flex items-center justify-between gap-2">
+          <div
+            className="flex items-center gap-1 text-[10px] font-medium"
+            style={{ color: "var(--kore-text-secondary)" }}
+          >
+            <Cpu size={12} />
+            <span>Reasoning Effort</span>
+          </div>
+          <div
+            className="flex rounded-lg p-0.5"
+            style={{ background: "var(--kore-surface-2)" }}
+          >
+            {EFFORTS.map((e) => {
+              const active = reasoningEffort === e.id;
+              return (
+                <button
+                  key={e.id}
+                  type="button"
+                  onClick={() => setReasoningEffort(e.id)}
+                  className="relative rounded-md px-2 py-0.5 text-[10px] font-medium cursor-pointer transition-colors"
+                  style={{
+                    color: active ? "#FFFFFF" : "var(--kore-text-secondary)",
+                  }}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="reasoning-effort-pill"
+                      transition={{ type: "spring", bounce: 0.15, duration: 0.2 }}
+                      className="absolute inset-0 rounded-md"
+                      style={{ background: "var(--kore-accent)" }}
+                    />
+                  )}
+                  <span className="relative z-10">{e.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
         <div
-          className="flex rounded-lg p-0.5"
-          style={{ background: "var(--kore-surface-2)" }}
+          className="kore-mono flex items-center justify-between text-[9px]"
+          style={{ color: "var(--kore-text-muted)" }}
         >
-          {EFFORTS.map((e) => {
-            const active = reasoningEffort === e.id;
-            return (
-              <button
-                key={e.id}
-                type="button"
-                onClick={() => setReasoningEffort(e.id)}
-                className="relative rounded-md px-2 py-0.5 text-[10px] font-medium cursor-pointer transition-colors"
-                style={{
-                  color: active ? "#FFFFFF" : "var(--kore-text-secondary)",
-                }}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="reasoning-effort-pill"
-                    transition={{ type: "spring", bounce: 0.15, duration: 0.24 }}
-                    className="absolute inset-0 rounded-md"
-                    style={{ background: "var(--kore-accent)" }}
-                  />
-                )}
-                <span className="relative z-10">{e.label}</span>
-              </button>
-            );
-          })}
+          <span>Param: {mappedParam.label}</span>
+          <span>
+            {activeModel?.supportsReasoning ? "Thinking model" : "Auto-mapped"}
+          </span>
         </div>
       </div>
     </motion.div>

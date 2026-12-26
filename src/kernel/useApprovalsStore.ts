@@ -1,42 +1,57 @@
 import { create } from "zustand";
 import type { AuditLogEntry, PendingActionItem } from "./types";
 import { kernelBus } from "./kernelBus";
+import { executeApprovedAction } from "./approvalExecutor";
 
 const SEEDED_ACTIONS: PendingActionItem[] = [
   {
     id: "act-seed-001",
-    toolName: "actual__propose_tx",
-    targetAppId: "sat-actual-budget",
+    toolName: "fin_lite__propose_tx",
+    targetAppId: "native-quick-finance",
     sourceChannel: "pet_chat",
     humanSummary: "Log 285,000 VND coffee & team lunch under Dining Out",
     payload: {
       account: "VCB Main",
       payee: "The Workshop Coffee",
       amount: "-285000",
+      currency: "VND",
       category: "Dining Out",
       date: "2026-12-26",
     },
     diffPreview: {
       before: { envelope: "Dining Out", remaining: "1450000" },
-      after: { envelope: "Dining Out", remaining: "1165000" },
+      after: {
+        account: "VCB Main",
+        payee: "The Workshop Coffee",
+        amount: "-285000",
+        currency: "VND",
+        category: "Dining Out",
+        date: "2026-12-26",
+      },
     },
     status: "awaiting_approval",
     createdAt: "2026-12-26T14:20:00Z",
   },
   {
     id: "act-seed-002",
-    toolName: "karakeep__propose_clip",
-    targetAppId: "sat-karakeep",
+    toolName: "core__propose_memory_fact",
+    targetAppId: "sat-knowledge-git",
     sourceChannel: "spotlight",
-    humanSummary: "Save bookmark 'Apple HIG — Materials' with tag #design",
+    humanSummary: "Store durable preference: Monthly ETF DCA runs on the 1st of every month",
     payload: {
-      title: "Apple HIG — Materials",
-      url: "https://developer.apple.com/design/human-interface-guidelines/materials",
-      tags: ["design", "apple-hig"],
+      category: "wealth_preference",
+      fact: "Monthly ETF DCA runs on the 1st of every month",
+      confidence: 0.94,
+      source: "user_statement",
     },
     diffPreview: {
       before: null,
-      after: { title: "Apple HIG — Materials", tags: ["design", "apple-hig"] },
+      after: {
+        category: "wealth_preference",
+        fact: "Monthly ETF DCA runs on the 1st of every month",
+        confidence: 0.94,
+        source: "user_statement",
+      },
     },
     status: "awaiting_approval",
     createdAt: "2026-12-26T14:45:00Z",
@@ -49,6 +64,11 @@ interface ApprovalsState {
   proposeAction: (
     input: Omit<PendingActionItem, "id" | "status" | "createdAt">,
   ) => PendingActionItem;
+  updateActionPayload: (
+    id: string,
+    nextPayload: Record<string, unknown>,
+    nextSummary?: string,
+  ) => void;
   approveAction: (id: string) => void;
   rejectAction: (id: string, note?: string) => void;
   pendingCount: () => number;
@@ -82,9 +102,27 @@ export const useApprovalsStore = create<ApprovalsState>()((set, get) => ({
     return item;
   },
 
+  updateActionPayload: (id, nextPayload, nextSummary) => {
+    set((state) => ({
+      actions: state.actions.map((a) => {
+        if (a.id !== id || a.status !== "awaiting_approval") return a;
+        return {
+          ...a,
+          humanSummary: nextSummary?.trim() ? nextSummary.trim() : a.humanSummary,
+          payload: nextPayload,
+          diffPreview: {
+            before: a.diffPreview.before,
+            after: nextPayload,
+          },
+        };
+      }),
+    }));
+  },
+
   approveAction: (id) => {
     const target = get().actions.find((a) => a.id === id);
     if (!target || target.status !== "awaiting_approval") return;
+    executeApprovedAction(target);
     const now = new Date().toISOString();
     set((state) => ({
       actions: state.actions.map((a) =>
@@ -92,7 +130,7 @@ export const useApprovalsStore = create<ApprovalsState>()((set, get) => ({
       ),
       auditLogs: [
         {
-          id: `aud-${Date.now()}`,
+          id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
           timestamp: now,
           toolName: target.toolName,
           actionId: id,
@@ -112,18 +150,23 @@ export const useApprovalsStore = create<ApprovalsState>()((set, get) => ({
     const target = get().actions.find((a) => a.id === id);
     if (!target || target.status !== "awaiting_approval") return;
     const now = new Date().toISOString();
+    const cleanedNote = note?.trim();
     set((state) => ({
       actions: state.actions.map((a) =>
-        a.id === id ? { ...a, status: "rejected", reviewedAt: now, note } : a,
+        a.id === id
+          ? { ...a, status: "rejected", reviewedAt: now, note: cleanedNote }
+          : a,
       ),
       auditLogs: [
         {
-          id: `aud-${Date.now()}`,
+          id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
           timestamp: now,
           toolName: target.toolName,
           actionId: id,
           status: "rejected",
-          summary: `Rejected: ${target.humanSummary}`,
+          summary: cleanedNote
+            ? `Rejected (${cleanedNote}): ${target.humanSummary}`
+            : `Rejected: ${target.humanSummary}`,
         },
         ...state.auditLogs,
       ],

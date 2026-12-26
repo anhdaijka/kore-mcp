@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { useThemeStore } from "../kernel/useThemeStore";
+import { useThemeStore, WALLPAPER_PRESETS } from "../kernel/useThemeStore";
 
 const VERTEX_SHADER = `
   varying vec2 vUv;
@@ -40,7 +40,7 @@ const FRAGMENT_SHADER = `
     float v = 0.0;
     float a = 0.5;
     mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 3; i++) {
       v += a * noise(p);
       p = rot * p * 2.03 + vec2(1.7, 9.2);
       a *= 0.5;
@@ -52,7 +52,7 @@ const FRAGMENT_SHADER = `
     vec2 uv = vUv;
     float aspect = uResolution.x / max(uResolution.y, 1.0);
     vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
-    vec2 m = (uMouse - 0.5) * vec2(aspect, 1.0) * 0.22;
+    vec2 m = (uMouse - 0.5) * vec2(aspect, 1.0) * 0.20;
 
     float t = uTime * 0.08;
     vec2 q = vec2(
@@ -60,19 +60,18 @@ const FRAGMENT_SHADER = `
       fbm(p * 1.3 + vec2(4.2, -t * 0.7))
     );
     vec2 r = vec2(
-      fbm(p * 1.6 + 1.4 * q + vec2(1.7, 3.2) + t * 0.5),
-      fbm(p * 1.6 + 1.4 * q + vec2(8.3, 2.8) - t * 0.4)
+      fbm(p * 1.55 + 1.35 * q + vec2(1.7, 3.2) + t * 0.5),
+      fbm(p * 1.55 + 1.35 * q + vec2(8.3, 2.8) - t * 0.4)
     );
 
-    float flow = fbm(p * 1.2 + 1.1 * r);
-    float ribbon = smoothstep(0.28, 0.78, sin(p.x * 2.1 + r.x * 2.8 + t) * 0.5 + 0.5);
+    float flow = fbm(p * 1.2 + 1.05 * r);
+    float ribbon = smoothstep(0.28, 0.78, sin(p.x * 2.1 + r.x * 2.6 + t) * 0.5 + 0.5);
 
     vec3 col = uColorBg;
     col = mix(col, uColorA, smoothstep(0.22, 0.85, flow) * 0.62);
     col = mix(col, uColorB, smoothstep(0.35, 0.92, q.y) * 0.42);
-    col += uColorAccent * ribbon * pow(smoothstep(0.3, 1.0, r.x), 2.0) * 0.20;
+    col += uColorAccent * ribbon * pow(smoothstep(0.3, 1.0, r.x), 2.0) * 0.22;
 
-    // Gentle vignette for window contrast
     float vig = 1.0 - smoothstep(0.45, 1.35, length((uv - 0.5) * vec2(1.2, 1.0)));
     col = mix(uColorBg, col, mix(0.65, 1.0, vig));
 
@@ -80,30 +79,54 @@ const FRAGMENT_SHADER = `
   }
 `;
 
-const DARK_PALETTE = {
-  bg: new THREE.Color("#080c14"),
-  a: new THREE.Color("#0e2444"),
-  b: new THREE.Color("#142b52"),
-  accent: new THREE.Color("#0a84ff"),
-};
+interface ShaderPalette {
+  bg: THREE.Color;
+  a: THREE.Color;
+  b: THREE.Color;
+  accent: THREE.Color;
+}
 
-const LIGHT_PALETTE = {
-  bg: new THREE.Color("#eaf1fa"),
-  a: new THREE.Color("#cfe2fb"),
-  b: new THREE.Color("#dbeafe"),
-  accent: new THREE.Color("#38bdf8"),
-};
+function buildPalette(
+  wallpaperPreset: string,
+  theme: "dark_sapphire" | "light_clean",
+): ShaderPalette {
+  const def =
+    WALLPAPER_PRESETS.find((w) => w.id === wallpaperPreset) ?? WALLPAPER_PRESETS[0];
+  const src = theme === "dark_sapphire" ? def.dark : def.light;
+  return {
+    bg: new THREE.Color(src.bg),
+    a: new THREE.Color(src.a),
+    b: new THREE.Color(src.b),
+    accent: new THREE.Color(src.accent),
+  };
+}
+
+function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
+  try {
+    const gl = renderer.getContext();
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    if (!ext) return false;
+    const raw = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? "");
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(raw);
+  } catch {
+    return false;
+  }
+}
 
 export function AmbientWallpaperCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
   const theme = useThemeStore((s) => s.theme);
+  const wallpaperPreset = useThemeStore((s) => s.wallpaperPreset);
   const reducedMotion = useThemeStore((s) => s.reducedMotion);
-  const targetPaletteRef = useRef(DARK_PALETTE);
+
+  const targetPaletteRef = useRef<ShaderPalette>(
+    buildPalette(wallpaperPreset, theme),
+  );
   const reducedRef = useRef(reducedMotion);
 
   useEffect(() => {
-    targetPaletteRef.current = theme === "dark_sapphire" ? DARK_PALETTE : LIGHT_PALETTE;
-  }, [theme]);
+    targetPaletteRef.current = buildPalette(wallpaperPreset, theme);
+  }, [wallpaperPreset, theme]);
 
   useEffect(() => {
     reducedRef.current = reducedMotion;
@@ -121,11 +144,12 @@ export function AmbientWallpaperCanvas() {
         powerPreference: "low-power",
       });
     } catch {
-      // Gracefully fall back to CSS .kore-wallpaper gradient when WebGL is unavailable
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    const isSoftwareGl = detectSoftwareWebGL(renderer);
+    // Hard cap DPR at 1x for crisp low-overhead glass compositing
+    renderer.setPixelRatio(1);
     renderer.setSize(window.innerWidth, window.innerHeight);
     container.appendChild(renderer.domElement);
 
@@ -156,6 +180,7 @@ export function AmbientWallpaperCanvas() {
 
     const mouseTarget = new THREE.Vector2(0.5, 0.5);
     const onPointerMove = (e: PointerEvent) => {
+      if (document.documentElement.getAttribute("data-os-dragging") === "true") return;
       mouseTarget.set(
         e.clientX / Math.max(window.innerWidth, 1),
         1 - e.clientY / Math.max(window.innerHeight, 1),
@@ -165,37 +190,52 @@ export function AmbientWallpaperCanvas() {
     const onResize = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(1);
       renderer.setSize(w, h);
       uniforms.uResolution.value.set(w, h);
+      renderer.render(scene, camera);
     };
 
+    // Initial first paint immediately
+    renderer.render(scene, camera);
+
+    const frameIntervalMs = isSoftwareGl ? 90 : 33; // ~30fps hardware cap, ~11fps software fallback
     let rafId = 0;
     let lastTime = performance.now();
+    let lastRender = lastTime;
     let elapsed = 0;
     let disposed = false;
 
     const tick = (now: number) => {
       if (disposed) return;
       rafId = requestAnimationFrame(tick);
-      if (document.hidden) {
+
+      // Pause WebGL shader ticks when hidden or while dragging/resizing any OS window
+      if (
+        document.hidden ||
+        document.documentElement.getAttribute("data-os-dragging") === "true"
+      ) {
         lastTime = now;
         return;
       }
 
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      if (now - lastRender < frameIntervalMs) return;
+      lastRender = now;
+
+      const dt = Math.min((now - lastTime) / 1000, 0.08);
       lastTime = now;
       if (!reducedRef.current) {
         elapsed += dt;
       }
+
       uniforms.uTime.value = elapsed;
-      uniforms.uMouse.value.lerp(mouseTarget, 0.04);
+      uniforms.uMouse.value.lerp(mouseTarget, 0.05);
 
       const p = targetPaletteRef.current;
-      uniforms.uColorBg.value.lerp(p.bg, 0.06);
-      uniforms.uColorA.value.lerp(p.a, 0.06);
-      uniforms.uColorB.value.lerp(p.b, 0.06);
-      uniforms.uColorAccent.value.lerp(p.accent, 0.06);
+      uniforms.uColorBg.value.lerp(p.bg, 0.1);
+      uniforms.uColorA.value.lerp(p.a, 0.1);
+      uniforms.uColorB.value.lerp(p.b, 0.1);
+      uniforms.uColorAccent.value.lerp(p.accent, 0.1);
 
       renderer.render(scene, camera);
     };

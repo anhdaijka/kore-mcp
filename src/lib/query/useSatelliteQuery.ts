@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { SatelliteAdapter } from "../connectors/types";
+import type { ConnectorStatus, SatelliteAdapter } from "../connectors/types";
 import { useConnectorMode } from "../../kernel/useConnectorMode";
 
 export function useSatelliteQuery<T>(
@@ -14,9 +14,14 @@ export function useSatelliteQuery<T>(
     queryFn: () => adapter.fetch(mode, endpoint),
   });
 
+  const source = query.data?.source ?? "mock";
+  const status: ConnectorStatus = query.data?.status ?? source;
+
   return {
     data: query.data?.data ?? null,
-    source: query.data?.source ?? "mock",
+    source,
+    status,
+    asOf: query.data?.asOf ?? null,
     warning: query.data?.warning,
     isFetching: query.isFetching,
     refetch: query.refetch,

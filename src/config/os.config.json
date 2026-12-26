@@ -41,12 +41,16 @@
       "tier": 1
     },
     "native-career-okr": {
-      "enabled": false,
+      "enabled": true,
       "tier": 2
     },
     "native-creative-studio": {
-      "enabled": false,
+      "enabled": true,
       "tier": 2
+    },
+    "native-music-player": {
+      "enabled": true,
+      "tier": 1
     },
     "sat-actual-budget": {
       "enabled": true,
@@ -78,27 +82,27 @@
       ]
     },
     "sat-monica-crm": {
-      "enabled": false,
+      "enabled": true,
       "tier": 2,
       "connector": "monica"
     },
     "sat-ryot-fitness-media": {
-      "enabled": false,
+      "enabled": true,
       "tier": 2,
       "connector": "ryot"
     },
     "sat-paperless-vault": {
-      "enabled": false,
+      "enabled": true,
       "tier": 2,
       "connector": "paperless"
     },
     "sat-homebox-inventory": {
-      "enabled": false,
+      "enabled": true,
       "tier": 2,
       "connector": "homebox"
     },
     "sat-time-comms-focus": {
-      "enabled": false,
+      "enabled": true,
       "tier": 2,
       "connectors": [
         "google_cal",
@@ -107,12 +111,12 @@
       ]
     },
     "sat-mealie-recipes": {
-      "enabled": false,
+      "enabled": true,
       "tier": 3,
       "connector": "mealie"
     },
     "sat-plane-projects": {
-      "enabled": false,
+      "enabled": true,
       "tier": 3,
       "connector": "plane"
     }

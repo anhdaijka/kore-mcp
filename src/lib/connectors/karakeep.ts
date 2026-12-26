@@ -52,11 +52,12 @@ export const karakeepAdapter: SatelliteAdapter<KarakeepItem[]> = {
         const res = await fetch(`${endpointUrl.replace(/\/$/, "")}/bookmarks`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as KarakeepItem[];
-        return { data, source: "live", asOf: new Date().toISOString() };
+        return { data, source: "live", status: "live", asOf: new Date().toISOString() };
       } catch (err) {
         return {
           data: MOCK_KARAKEEP_ITEMS,
           source: "mock",
+          status: "offline",
           asOf: new Date().toISOString(),
           warning: `Karakeep unreachable (${err instanceof Error ? err.message : "error"}); showing mock data.`,
         };
@@ -65,6 +66,7 @@ export const karakeepAdapter: SatelliteAdapter<KarakeepItem[]> = {
     return {
       data: MOCK_KARAKEEP_ITEMS,
       source: "mock",
+      status: "mock",
       asOf: "2026-12-26T15:00:00Z",
     };
   },

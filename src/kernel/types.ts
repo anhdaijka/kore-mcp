@@ -8,6 +8,27 @@ export type AppCategory =
 
 export type AppKind = "system" | "native" | "satellite";
 
+export type WorkspaceId = "personal" | "shared";
+
+export interface WorkspaceProfile {
+  id: WorkspaceId;
+  label: string;
+  description: string;
+}
+
+export const WORKSPACE_PROFILES: readonly WorkspaceProfile[] = [
+  {
+    id: "personal",
+    label: "Personal",
+    description: "Private finance, learning, knowledge & dev workspace",
+  },
+  {
+    id: "shared",
+    label: "Shared",
+    description: "Collaborative family/team budgets, notes & approvals",
+  },
+] as const;
+
 export interface KoreAppManifest {
   id: string;
   title: string;
@@ -34,6 +55,8 @@ export type WindowStateMode =
   | "snapped_left"
   | "snapped_right";
 
+export type SnapPreviewSide = "left" | "right" | null;
+
 export interface WindowBounds {
   x: number;
   y: number;
@@ -46,10 +69,29 @@ export interface KoreWindowInstance {
   appId: string;
   title: string;
   bounds: WindowBounds;
+  restoreBounds?: WindowBounds;
   zIndex: number;
   state: WindowStateMode;
   isFocused: boolean;
   params?: Record<string, unknown>;
+}
+
+export interface WorkspaceLayoutSnapshot {
+  windows: KoreWindowInstance[];
+  pinnedDockApps: string[];
+  nextZIndex: number;
+}
+
+export type CaptureInboxSource = "spotlight" | "mobile_capture" | "pet_chat";
+export type CaptureInboxStatus = "inbox" | "triaged" | "archived";
+
+export interface CaptureInboxItem {
+  id: string;
+  text: string;
+  source: CaptureInboxSource;
+  workspaceId: WorkspaceId;
+  status: CaptureInboxStatus;
+  createdAt: string;
 }
 
 export type PendingActionStatus =
